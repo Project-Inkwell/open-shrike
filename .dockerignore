@@ -1,0 +1,5 @@
+# The image takes nextpnr/ and db/slg47910 only.
+*
+!nextpnr
+!db/slg47910
+**/.git

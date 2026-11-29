@@ -1,40 +1,43 @@
-# Shrike dev board - end-to-end flow
+# Shrike dev board - end-to-end flow, open source from HDL to the board
 #
-#   Verilog/VHDL --Yosys--> EDIF --eda-placer--> SPI bitstream
-#        --> firmware LittleFS --PlatformIO--> RP2040 --> FPGA
+#   Verilog --Yosys--> netlist --nextpnr (slg47910)--> placement, routes
+#        --fpga/tools--> SPI bitstream --> firmware LittleFS --PlatformIO--> RP2040 --> FPGA
 #
 # Point these at your design (or override on the command line):
 #   make SRC=fpga/example/blink.v TOP=blink PINS=fpga/example/blink.pins
+# Each design builds in build/<TOP>.
 SRC   ?= fpga/example/blink.v
 TOP   ?= blink
 PINS  ?= fpga/example/blink.pins
-BUILD ?= build
+BUILD ?= build/$(TOP)
 
-# Directory holding the Renesas eda-placer binary (Go Configure Software Hub).
-# Override if yours lives elsewhere.
-EFLX_COMPILER_INSTALL ?= /usr/local/go-configure-sw-hub/bin/external/eda-placer/v23
-export EFLX_COMPILER_INSTALL
+# The container engine and the image the toolchain runs in (make image).
+ENGINE ?= podman
+IMAGE  ?= localhost/shrike-starter
+export ENGINE IMAGE
 
 FW    := firmware
-EDIF  := $(BUILD)/netlist.edif
-IO    := $(BUILD)/io_spec_in.txt
-AXI   := $(BUILD)/EFLX_bitstream_AXI.log
 SPI   := $(BUILD)/bitstream_spi.bin
 FWBIN := $(FW)/data/bitstream_spi.bin
 
-.PHONY: all bitstream fs firmware flash monitor clean
+.PHONY: all bitstream image fs firmware flash monitor clean
 all: bitstream
 
-## Verilog/VHDL -> flashable SPI bitstream ($(SPI))
+## Verilog -> flashable SPI bitstream ($(SPI))
 bitstream: $(SPI)
 	@echo "Bitstream ready: $(SPI)"
+
+## the toolchain's image: Yosys, nextpnr with the SLG47910's chipdb, Python, PlatformIO
+image:
+	$(ENGINE) build -t $(IMAGE) -f Containerfile .
 
 ## build everything and program the board (bitstream + firmware)
 flash: fs firmware
 	@echo "Done. Run 'make monitor' to watch the serial output."
 
-## upload the bitstream to the board's LittleFS
-fs: $(FWBIN)
+## upload the design's bitstream to the board's LittleFS
+fs: $(SPI)
+	mkdir -p $(FW)/data && cp $(SPI) $(FWBIN)
 	pio run -d $(FW) -t uploadfs
 
 ## compile and upload the RP2040 firmware
@@ -45,25 +48,9 @@ firmware:
 monitor:
 	pio device monitor -b 115200
 
-# FPGA synthesis+pnr flow
-$(EDIF): $(SRC) fpga/synth.sh | $(BUILD)
-	./fpga/synth.sh $(TOP) $@ $(SRC)
-
-$(IO): $(PINS) fpga/gen_io_spec.py fpga/chip/io_spec_template.txt | $(BUILD)
-	python3 fpga/gen_io_spec.py $(PINS) $@
-
-$(AXI): $(EDIF) $(IO) fpga/run_pnr.py | $(BUILD)
-	python3 fpga/run_pnr.py $(EDIF) $(IO) $(BUILD)
-
-$(SPI): $(AXI) fpga/axi_to_spi.py
-	python3 fpga/axi_to_spi.py $(AXI) -o $@
-
-# copy the bitstream into the firmware d
-$(FWBIN): $(SPI)
-	cp $(SPI) $@
-
-$(BUILD):
-	mkdir -p $(BUILD)
+# synthesis, place and route, bitstream: fpga/flow.sh
+$(SPI): $(SRC) $(PINS) fpga/flow.sh
+	./fpga/flow.sh $(TOP) $(PINS) $(BUILD) $(SRC)
 
 clean:
-	rm -rf $(BUILD) $(FWBIN)
+	rm -rf build $(FWBIN)

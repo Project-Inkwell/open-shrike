@@ -6,3 +6,7 @@ firmware/data/bitstream_spi.bin
 
 # PlatformIO
 firmware/.pio/
+
+# The HITL firmware and the tools
+hw/firmware/.pio/
+__pycache__/

@@ -1,18 +1,12 @@
-# Pin assignments for the blink example - Vicharak Shrike Lite board.
+# Pin assignments for the blink example: the Vicharak Shrike Lite.
 #
-#   clock <port> <side>    side = W/N/E/S  (which chip edge the clock enters)
-#   in    <port> <x> <y>   input  pad at physical IOB (x, y)
-#   out   <port> <x> <y>   output pad at physical IOB (x, y)
-#
-# (x, y) are physical IO-ring coordinates (both 0..31); valid pads are the ones
-# listed in chip/io_spec_template.txt.
-#
-# NOTE: an SLG47910 output only drives if its output-ENABLE is also assigned and
-# held high (see blink.v: LED_en, clk_en). Map each `*_en` to the SAME pad as the
-# signal it enables. The pad NUMBERS below are board-specific - change them for
-# your board; the need for the `_en` signals is universal.
+#   set_clk <port> <input>    a clock input: W0 the 50 MHz on-chip oscillator,
+#                             W1 the PLL, N0, N1, E0 (logic as clock)
+#   set_io  <port> GPIO<n>    a GPIO pad (GPIO0-18, as the datasheet numbers them)
+#   set_io  <port> <x> <y>    any pad of the IO ring, by its IOB coordinates
 
-clock clk     W
-out   clk_en  0   25
-out   LED     31  6
-out   LED_en  31  6
+set_clk clk W0
+# The board's LED.
+set_io  LED GPIO16
+# The oscillator's enable.
+set_io  clk_en 0 25

@@ -1,66 +1,68 @@
 # shrike-starter
 
 Get a design running on the Vicharak Shrike Lite board (Renesas SLG47910 FPGA +
-RP2040 microcontroller) super quickly and without the vendor GUI.
+RP2040 microcontroller) with an open toolchain only: no vendor tools, no
+vendor GUI.
 
 ## Table of contents
 
-- [shrike-starter](#shrike-starter)
-  - [Table of contents](#table-of-contents)
-  - [Flow](#flow)
-  - [What you need](#what-you-need)
-  - [Quick start](#quick-start)
-  - [Building your own design](#building-your-own-design)
-  - [Pin file format](#pin-file-format)
-  - [IMPORTANT: output enables](#important-output-enables)
-  - [Make targets](#make-targets)
-  - [Installation](#installation)
-    - [Docker](#docker)
-    - [A note on using distrobox](#a-note-on-using-distrobox)
-  - [Layout](#layout)
+- [Flow](#flow)
+- [What you need](#what-you-need)
+- [Quick start](#quick-start)
+- [Building your own design](#building-your-own-design)
+- [Pin file format](#pin-file-format)
+- [What the flow supports](#what-the-flow-supports)
+- [Make targets](#make-targets)
+- [Installation](#installation)
+- [Layout](#layout)
 
 ## Flow
 
-1. Verilog/VHDL is converted to an EDIF netlist using Yosys
-2. The EDIF is consumed by the vendor PNR tool (`eda-placer`) to produce a bitstream
-3. That bitstream is uploaded to a LittleFS filesystem on your RP2040 (the FS contains whatever you put in the )
-4. PlatformIO handles Shrike/Arduino dependencies and compiles/flashes your MCU code.
-5. Your MCU code loads the fpga bitstream from LittleFS and streams it to the FPGA via SPI on startup. (See `firmware/src/main.cpp`).
+1. Yosys synthesizes the Verilog into LUTs, carry chains and flip-flops.
+2. nextpnr places and routes it (its `himbaechel` architecture with the
+   `slg47910` uarch, `nextpnr/`), on a chip database made from the device
+   database (`db/`): the vendor's own routing graph, the template image, timing.
+3. The bitstream tools (`fpga/tools/`) turn the placement and the routes into the
+   chip's configuration bits, and frame them as the SPI bitstream the board
+   loads.
+4. That bitstream is uploaded to a LittleFS filesystem on the RP2040.
+5. PlatformIO compiles and flashes the MCU code, which loads the bitstream from
+   LittleFS and streams it to the FPGA via SPI on startup (`firmware/src/main.cpp`).
+
+Steps 1 to 3 run in one container image (`make image`), so the only things
+the host needs are a container engine and PlatformIO.
 
 ## What you need
 
-> NOTE: All of the dependencies below (aside from the proprietary Renesas stuff) are included in the provided Dockerfile. See: [Installation](#installation)
-
-1. **OSS CAD Suite**
-   This provides `yosys` and `ghdl` (VHDL support in addition to Verilog).  
-   https://github.com/YosysHQ/oss-cad-suite-build  
-   Download it from the releases, extract it, and then run this to activate the tooling in your current shell:  
-   ```sh
-   source /path/to/oss-cad-suite/environment
-   ```
-2. **Python 3**
-3. **PlatformIO**  
-   This builds and uploads the RP2040 firmware. Installation:
+1. **podman** (or docker: `make ENGINE=docker`).
+2. **PlatformIO**, to build and upload the RP2040 firmware:
    ```sh
    pip install platformio
    ```
-4. **Renesas Go Configure Software Hub**  
-   Only needed for the bundled `eda-placer` binary.  
-   https://www.renesas.com/en/software-tool/go-configure-software-hub  
-   Default installed location: `/usr/local/go-configure-sw-hub/bin/external/eda-placer/v23/eda-placer`  
-   If yours differs, set `EFLX_COMPILER_INSTALL` to the directory containing it.
+   The image has it too, for a distrobox (see [Installation](#installation)).
+3. **The submodules** (`nextpnr`, `db`):
+   ```sh
+   git clone --recurse-submodules <this repo>
+   # or, in a clone made without them:
+   git submodule update --init
+   ```
+   `db` is the private Project-Inkwell/forgefpga-db: it needs access to it.
 
 ## Quick start
 
-See: [Installation](#installation).
-
 ```
-make            # build the flashable bitstream from the blink example
-make flash      # build everything + upload bitstream and firmware to the board
+make image      # once: the toolchain's image (builds nextpnr, a few minutes)
+make            # build the blink example's bitstream (build/blink/bitstream_spi.bin)
+make flash      # upload the bitstream and the firmware to the board
 make monitor    # watch the serial output (115200 baud)
 ```
 
-The blink example targets the Shrike Lite pin-out, so a fresh board should blink.
+The blink example targets the Shrike Lite: its LED toggles once a second. For
+the LED fading in and out instead:
+
+```
+make flash SRC=fpga/example/breathe.v TOP=breathe PINS=fpga/example/breathe.pins
+```
 
 ## Building your own design
 
@@ -70,41 +72,47 @@ Point the variables at your sources:
 make flash SRC=path/to/top.v TOP=top PINS=path/to/top.pins
 ```
 
-`SRC` may list several files: `SRC="a.v b.v"`. VHDL works too -- just pass
-`.vhd`/`.vhdl` files (handled through GHDL).
+`SRC` may list several files: `SRC="a.v b.v"` (Verilog and SystemVerilog).
+Each design builds in `build/<TOP>/`: `yosys.log`, `nextpnr.log` (its timing
+estimate, for 50 MHz, is pessimistic) and `pack.log` are there.
 
 ## Pin file format
 
 One line per port (`#` starts a comment):
 
 ```
-clock  clk     W          # design clock; side = W/N/E/S (which chip edge)
-out    clk_en  0   25     # output pad at physical IOB (x=0,  y=25)
-out    LED     31  6      # output pad at physical IOB (x=31, y=6)
-out    LED_en  31  6      # second output on the same pad
-in     btn     5   0      # input pad
+set_clk clk     W0          # a clock input: W0 the 50 MHz on-chip oscillator,
+                            # W1 the PLL, N0, N1, E0 (logic as clock)
+set_io  LED     GPIO16      # a GPIO pad, numbered as the datasheet numbers them
+set_io  clk_en  0 25        # any pad of the IO ring, by its IOB coordinates
 ```
 
-`(x, y)` are physical IO-ring coordinates (both 0..31). Valid pads are the ones
-listed in `fpga/chip/io_spec_template.txt`; anything else is rejected.
+A design clocked from the on-chip oscillator holds its enable on (pad `0 25`)
+at 1, or the oscillator does not run (see `fpga/example/blink.v`). An output
+pad's own enable needs no port: the flow holds it. A port declared `inout` and
+driven by a tristate buffer becomes a pad that is driven, read or both.
 
-## IMPORTANT: output enables
+## What the flow supports
 
-Every SLG47910 output pad has an output-ENABLE that must be driven high, or the
-buffer stays off and the pad floats to a dim mid-level (the classic "dimly lit,
-never changing" symptom). So for each output you drive, add a companion enable
-signal tied to 1 and map it to the SAME pad. The clock input likewise needs a
-`clk_en` output asserted. See `fpga/example/blink.v`:
+On silicon so far: LUTs (LUT6 and pairs of LUT5), carry chains, flip-flops
+with synchronous or asynchronous set or reset, latches, wide muxes (MUXF7,
+MUXF8), the memory sites used as logic, the block RAM (512 x 8 slices, which
+Yosys infers for memories without initial contents), the PLL (its controls as
+pads named as the vendor names them: `PLL_CTRL_EN`, `PLL_CTRL_FBDIV[0]`, ...)
+with PLL_LOCK and OSC_READY, logic as clock (one lane), GPIO inputs, outputs
+and inout pads. Not yet: LUT RAM and shift registers in the memory sites
+(Yosys builds memories with initial contents from flip-flops).
 
-```
-assign LED_en = 1'b1;   // enables the LED pad
-assign clk_en = 1'b1;   // enables the clock
-```
+The block RAM needs care with this firmware: the Shrike library's loader
+(`ShrikeFlash`) resets the FPGA with EN and PWR low together, after which the
+block RAM reads 0 until the board loses power. A design's first load after
+plugging the board in works.
 
 ## Make targets
 
 ```
-make            build the bitstream only (build/bitstream_spi.bin)
+make            build the bitstream only (build/<TOP>/bitstream_spi.bin)
+make image      build the toolchain's image
 make fs         upload the bitstream into the board's LittleFS
 make firmware   compile and upload the RP2040 firmware
 make flash      fs + firmware (program the whole board)
@@ -114,60 +122,45 @@ make clean      remove build outputs
 
 ## Installation
 
-### Docker
-
-```
-docker build -t shrike-starter .
-
-docker run --rm -it \
-  -v $(pwd):/work \
-  -v /usr/local/go-configure-sw-hub:/usr/local/go-configure-sw-hub:ro \
-  --device=/dev/ttyACM0 \
-  shrike-starter bash
-```
-
-The first `-v` mounts this repo; the second makes the vendor `eda-placer`
-available inside the container. `--device` is only needed for `make flash` and
-`make monitor` (talking to the board over USB).
+The toolchain runs in its image: `make` runs `fpga/flow.sh`, which runs
+itself in the image with podman (`ENGINE=docker` for docker). Build the image
+once with `make image`, and again after updating a submodule.
 
 ### A note on using distrobox
 
-For this workflow `distrobox` is much nicer than plain Docker: it builds on the
-same image but integrates with your host, so the friction above disappears.
+The image can also be a distrobox, which integrates with the host: your home
+directory is mounted, and USB devices (the board's `/dev/ttyACM*`) are shared.
 
 ```sh
-docker build -t shrike-starter .  # or: podman build ...
-distrobox create --image shrike-starter --name shrike
+make image
+distrobox create --image localhost/shrike-starter --name shrike
 distrobox enter shrike
 ```
 
-Inside the box, `make flash` and `make monitor` just work:
-
-* your home directory (and this repo) are mounted automatically -- no `-v`.
-* USB devices are shared with the host -- no `--device`; the board's
-  `/dev/ttyACM*` is visible directly.
-
-The box is persistent, so install the vendor tool into it once and you are done:
-extract the Renesas Go Configure Software Hub so `eda-placer` lands at its
-default path inside the box (or anywhere, and set `EFLX_COMPILER_INSTALL`). After
-that, entering the box gives you the complete toolchain -- synth, vendor PnR, and
-board programming -- from a single `make`.
+Inside the box `fpga/flow.sh` runs the tools directly, and `make flash` and
+`make monitor` just work.
 
 ## Layout
 
 ```
 shrike-starter/
   Makefile              one entry point for the whole flow
-  Dockerfile            oss-cad-suite + python + platformio
+  Containerfile         Yosys + nextpnr (slg47910, with its chip database) + Python + PlatformIO
+  nextpnr/              nextpnr with the slg47910 uarch (Project-Inkwell/nextpnr, forgefpga)
+  db/                   the device database (Project-Inkwell/forgefpga-db)
   fpga/
-    synth.sh            Yosys: Verilog/SV/VHDL -> EDIF
-    gen_io_spec.py      pin file -> io_spec for eda-placer
-    run_pnr.py          headless eda-placer (place-route-bitstream)
-    axi_to_spi.py       frame eda-placer output into the SPI bitstream
-    chip/               chip-constant floorplan + IOB pad list
-    example/            blink.{v,vhd,pins}
+    flow.sh             Yosys -> nextpnr -> bitstream tools -> SPI bitstream
+    mcu_image.py        pack.py's image without its check words, as the loader sends it
+    synth/              Yosys's maps: block RAM, latches
+    tools/              the bitstream tools: hb_emit, route_bits, emit_sdc, pack, gen_chipdb,
+                        and bist.py (a design against its simulation, on the board)
+    bitgen/             the switch-matrix encoders, transcribed from the vendor's placer
+    example/            blink.{v,pins}, breathe.{v,pins}
   firmware/
     platformio.ini      RP2040 (Pico) + earlephilhower core + Shrike library
     src/main.cpp        loads the bitstream into the FPGA on boot
     data/               the bitstream is staged here for upload
+  hw/                   the test bench: hw.py loads an image and captures the logic analyser,
+                        firmware/ the RP2040's HITL firmware it talks to (pio run -e pico -t upload)
+  docs/                 backend.md: what the flow supports and how; briefing.md: how it came about
 ```
