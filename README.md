@@ -1,6 +1,7 @@
 # open-shrike
 
-Put your own logic on the FPGA of a Vicharak Shrike, with open-source tools only.
+An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
+**with open-source tools only**.
 
 ## You need
 
@@ -10,29 +11,33 @@ Put your own logic on the FPGA of a Vicharak Shrike, with open-source tools only
 
 ## Blink the LED
 
+> Note: You have to use `--recursive-submodules`!
+
     git clone --recurse-submodules https://github.com/Project-Inkwell/open-shrike
     cd open-shrike
     make flash
 
-The Shrike's LED now blinks once a second. The first `make` sets up the tools,
-which takes a few minutes.
+The LED on the Shrike board should now blink once a second.
+Note, when you first run `make` in this project the tools are automatically
+set up, which may take a few minutes.
 
-## Your own design
+## How to build your own FPGA and microcontroller designs
 
 The repository has one directory for each chip on the board:
 
 - `fpga/`: the logic, in Verilog, and a pin file saying which pin each port is on
-- `mcu/`: the RP2040's firmware, which loads the logic into the FPGA
+- `mcu/` holds the (C/CPP) code/firmware that will run on the RP2040 micro controller.
+  This firmware also programs your FPGA during startup.
 
 Write your design into `fpga/` (`fpga/my.v`, with a module `my`, and
 `fpga/my.pins`, a copy of `fpga/blink.pins` to start from). Then:
 
     make flash SRC=fpga/my.v TOP=my PINS=fpga/my.pins
 
-`fpga/` has two to start from: `blink` toggles the LED, `breathe` fades it in
-and out.
+`fpga/` has two designs you can start from: `blink` toggles the LED,
+and `breathe` fades the LED from bright to dim repeatedly at a couple KHz.
 
-## How it works
+## How compilation for the FPGA works.
 
 `make` turns your Verilog into a bitstream with
 [forgefpga-flow](https://github.com/Project-Inkwell/forgefpga-flow), and puts
