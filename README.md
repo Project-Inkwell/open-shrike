@@ -5,17 +5,19 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
 
 ## You need
 
-- [podman](https://podman.io) (or docker: add `ENGINE=docker` to every `make`)
+- [podman](https://podman.io) (or docker: add `ENGINE=docker` to every `make`;
+  or no container at all, see [Without a container](#without-a-container))
 - [PlatformIO](https://platformio.org): `pip install platformio`
 - a Shrike, plugged in over USB
 
 ## Blink the LED
 
-> Note: You have to use `--recursive-submodules`!
-
     git clone --recurse-submodules https://github.com/Project-Inkwell/open-shrike
     cd open-shrike
     make flash
+
+> Note: `--recurse-submodules` is needed. If you cloned without it, run
+> `git submodule update --init --recursive` in `open-shrike`.
 
 The LED on the Shrike board should now blink once a second.
 Note, when you first run `make` in this project the tools are automatically
@@ -43,3 +45,14 @@ and `breathe` fades the LED from bright to dim repeatedly at a couple KHz.
 [forgefpga-flow](https://github.com/Project-Inkwell/forgefpga-flow), and puts
 it and a small firmware on the Shrike's RP2040. The RP2040 loads the bitstream
 into the FPGA whenever it starts.
+
+## Without a container
+
+`ENGINE=native` runs the flow on the host's Yosys (0.70 or newer) and a nextpnr
+that forgefpga-flow builds once:
+
+    ./forgefpga-flow/install-native.sh
+    make flash ENGINE=native
+
+This also works on Windows, in an MSYS2 UCRT64 shell; see
+[forgefpga-flow](https://github.com/Project-Inkwell/forgefpga-flow) for what to install.
