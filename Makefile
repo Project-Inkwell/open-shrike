@@ -13,7 +13,8 @@ TOP   ?= blink
 PINS  ?= fpga/blink.pins
 BUILD ?= build/$(TOP)
 
-# The container engine: podman, or docker.
+# The container engine: podman, or docker; native runs on the host's tools instead
+# (forgefpga-flow's install-native.sh builds them).
 ENGINE ?= podman
 export ENGINE
 
@@ -22,12 +23,15 @@ SPI   := $(BUILD)/bitstream_spi.bin
 FWBIN := $(FW)/data/bitstream_spi.bin
 
 .PHONY: all bitstream flash fs firmware monitor clean
+# One at a time, even with -j: fs and firmware both upload over the same port.
+.NOTPARALLEL:
 all: bitstream
 
 bitstream: $(SPI)
 	@echo "Bitstream ready: $(SPI)"
 
 $(SPI): $(SRC) $(PINS)
+	@test -f forgefpga-flow/flow.sh || { echo "forgefpga-flow is missing: git submodule update --init --recursive" >&2; exit 1; }
 	./forgefpga-flow/flow.sh $(TOP) $(PINS) $(BUILD) $(SRC)
 
 flash: fs firmware
