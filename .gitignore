@@ -6,3 +6,6 @@ mcu/data/bitstream_spi.bin
 
 # PlatformIO
 mcu/.pio/
+
+# Editor settings
+.vscode/
