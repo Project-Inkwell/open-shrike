@@ -5,7 +5,9 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
 
 ## You need
 
-- [podman](https://podman.io) (or docker: add `ENGINE=docker` to every `make`)
+- [podman](https://podman.io) (or docker: add `ENGINE=docker` to every `make`),
+  or no container at all: Yosys plus a once-built nextpnr (`make native-tools`,
+  then add `ENGINE=native` to every `make`)
 - [PlatformIO](https://platformio.org): `pip install platformio`
 - a Shrike, plugged in over USB
 

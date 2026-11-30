@@ -13,7 +13,7 @@ TOP   ?= blink
 PINS  ?= fpga/blink.pins
 BUILD ?= build/$(TOP)
 
-# The container engine: podman, or docker.
+# The container engine: podman, or docker; or native (host Yosys + `make native-tools`).
 ENGINE ?= podman
 export ENGINE
 
@@ -21,7 +21,7 @@ FW    := mcu
 SPI   := $(BUILD)/bitstream_spi.bin
 FWBIN := $(FW)/data/bitstream_spi.bin
 
-.PHONY: all bitstream flash fs firmware monitor clean
+.PHONY: all bitstream flash fs firmware monitor clean native-tools
 all: bitstream
 
 bitstream: $(SPI)
@@ -43,6 +43,10 @@ firmware:
 
 monitor:
 	pio device monitor -b 115200
+
+# nextpnr for ENGINE=native, built once into forgefpga-flow/build/native
+native-tools:
+	./forgefpga-flow/install-native.sh
 
 clean:
 	rm -rf build $(FWBIN)
