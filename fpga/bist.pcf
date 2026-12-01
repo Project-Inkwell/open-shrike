@@ -1,0 +1,19 @@
+set_io clk W0
+set_io clk_en OSC_CTRL_EN
+
+# Leave GPIO0 and GPIO3 unconnected while running BIST
+set_io io_pu GPIO0 -pullup 1x
+set_io io_od GPIO3 -open_drain -pullup no
+
+# On-board FPGA LED: solid ON = PASS, fast blink = FAIL
+set_io LED GPIO16
+
+# Optional per-block status outputs (GPIO8..15)
+set_io dbg[0] GPIO8
+set_io dbg[1] GPIO9
+set_io dbg[2] GPIO10
+set_io dbg[3] GPIO11
+set_io dbg[4] GPIO12
+set_io dbg[5] GPIO13
+set_io dbg[6] GPIO14
+set_io dbg[7] GPIO15

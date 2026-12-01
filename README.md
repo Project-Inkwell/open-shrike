@@ -39,6 +39,9 @@ Write your design into `fpga/` (`fpga/my.v`, with a module `my`, and
 
 `fpga/` has two designs you can start from: `blink` toggles the LED,
 and `breathe` fades the LED from bright to dim repeatedly at a couple KHz.
+There is also a self-contained hardware BIST (`make bist`) that exercises BRAM,
+distributed LUTRAM, row-0 `inout`/electrical config, carry chains, and MUXF7/8
+with no extra equipment (LED solid ON = pass, fast blink = fail).
 
 ## How compilation for the FPGA works.
 

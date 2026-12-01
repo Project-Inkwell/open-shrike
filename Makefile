@@ -22,7 +22,7 @@ FW    := mcu
 SPI   := $(BUILD)/bitstream_spi.bin
 FWBIN := $(FW)/data/bitstream_spi.bin
 
-.PHONY: all bitstream flash fs firmware monitor clean
+.PHONY: all bitstream flash bist fs firmware monitor clean
 # One at a time, even with -j: fs and firmware both upload over the same port.
 .NOTPARALLEL:
 all: bitstream
@@ -36,6 +36,10 @@ $(SPI): $(SRC) $(PINS)
 
 flash: fs firmware
 	@echo "Done. Run 'make monitor' to watch the serial output."
+
+bist:
+	$(MAKE) flash SRC=fpga/bist.v TOP=bist PINS=fpga/bist.pcf
+	@echo "BIST running on board: LED solid ON = PASS, fast blink = FAIL."
 
 # the bitstream into the board's file system, then the firmware that loads it
 fs: $(SPI)
