@@ -5,17 +5,17 @@
 #   make monitor        watch the board's serial output
 #   make clean          remove what the builds made
 #
-# Your own design:  make flash SRC=fpga/my.v TOP=my PINS=fpga/my.pins
+# Your own design:  make flash SRC=fpga/my.v TOP=my PINS=fpga/my.pcf
 # The bitstream comes from forgefpga-flow (the submodule): Yosys, nextpnr and
 # the SLG47910's bitstream tools, in a container it builds the first time.
 SRC   ?= fpga/blink.v
 TOP   ?= blink
-PINS  ?= fpga/blink.pins
+PINS  ?= fpga/blink.pcf
 BUILD ?= build/$(TOP)
 
-# The container engine: podman, or docker; native runs on the host's tools instead
+# The container engine: podman or docker, whichever is installed (podman if both).
+# ENGINE=docker or ENGINE=podman picks one; ENGINE=native runs on the host's tools instead
 # (forgefpga-flow's install-native.sh builds them).
-ENGINE ?= podman
 export ENGINE
 
 FW    := mcu

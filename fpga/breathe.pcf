@@ -1,0 +1,12 @@
+# Pin assignments for the breathe example: the Vicharak Shrike Lite. A PCF, as for the iCE40:
+#
+#   set_io <port> <pin>         <pin>: GPIO0-18 (as the datasheet numbers them), any pad as
+#                               RBB_<row>_<col>, a clock input (W0 the 50 MHz on-chip oscillator,
+#                               W1 the PLL, N0, N1), OSC_CTRL_EN (the oscillator's enable)
+#   set_frequency <net> <MHz>   a clock's target for the timing check (default: 50)
+
+set_io clk W0
+# The board's LED.
+set_io LED GPIO16
+# The oscillator's enable.
+set_io clk_en OSC_CTRL_EN
