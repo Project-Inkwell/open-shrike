@@ -5,10 +5,10 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
 
 ## You need
 
-- [podman](https://podman.io) or [docker](https://www.docker.com), whichever you
-  have (or no container at all, see [Without a container](#without-a-container))
 - [PlatformIO](https://platformio.org): `pip install platformio`
 - a Shrike, plugged in over USB
+- Optional: [podman](https://podman.io) or [docker](https://www.docker.com), whichever you
+  have (or no container at all, see [Without a container](#without-a-container))
 
 ## Blink the LED
 
@@ -29,7 +29,8 @@ The repository has one directory for each chip on the board:
 
 - `fpga/`: the logic, in Verilog, and a pin file (PCF) saying which pin each port is on
 - `mcu/` holds the (C/CPP) code/firmware that will run on the RP2040 micro controller.
-  This firmware also programs your FPGA during startup.
+  This firmware also programs your FPGA during startup, with `mcu/lib/ShrikeFPGA`,
+  a small loader for the bitstream (`fpga.begin()`, then `fpga.load("/bitstream_spi.bin")`).
 
 Write your design into `fpga/` (`fpga/my.v`, with a module `my`, and
 `fpga/my.pcf`, a copy of `fpga/blink.pcf` to start from). Then:
