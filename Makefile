@@ -10,8 +10,12 @@
 # Your own design:  make flash SRC=fpga/my.v      (or fpga/my.vhd: VHDL, through GHDL)
 #                   TOP (module/entity) and PINS default to my and fpga/my.pcf; set them
 #                   if yours differ: make flash SRC="fpga/a.vhd fpga/b.v" TOP=b PINS=fpga/b.pcf
-# The examples:     fpga/examples/<name>/: blink and breathe, each as .v and .vhd, and bist
+# The examples:     fpga/examples/<name>/: blink and breathe, each as .v and .vhd, bist, and
+#                   jtag (with its own firmware: make jtag)
 #                   make flash SRC=fpga/examples/breathe/breathe.vhd
+# Other firmware:   FW_SRC=<folder> builds the firmware from that folder instead of mcu/src
+# Timing:           the build prints each clock's Fmax at the worst case and typical corners.
+#                   SPEED=typical places and routes for the typical corner (default: worst)
 # The bitstream comes from forgefpga-flow (the submodule): Yosys, nextpnr and
 # the SLG47910's bitstream tools, in a container it builds the first time.
 SRC   ?= fpga/examples/blink/blink.v
@@ -24,13 +28,18 @@ BUILD ?= build/$(TOP)
 # ENGINE=docker or ENGINE=podman picks one; ENGINE=native runs on the host's tools instead
 # (forgefpga-flow's install-native.sh builds them).
 export ENGINE
+# The corner to place and route for: worst (default) or typical.
+export SPEED
 
 FW    := mcu
+# The firmware's source folder; mcu/lib (ShrikeFPGA) is there for any of them.
+FW_SRC ?= $(FW)/src
+export PLATFORMIO_SRC_DIR := $(abspath $(FW_SRC))
 SPI   := $(BUILD)/bitstream_spi.bin
-# What the bitstream was built from. It changes when SRC, TOP or PINS do (blink.v and
+# What the bitstream was built from. It changes when SRC, TOP, PINS or SPEED do (blink.v and
 # blink.vhd share build/blink), so switching between them rebuilds.
 STAMP := $(BUILD)/inputs
-INPUTS = $(TOP) $(PINS) $(SRC)
+INPUTS = $(TOP) $(PINS) $(SRC) $(SPEED)
 FWBIN := $(FW)/data/bitstream_spi.bin
 
 # Simulation. The testbench defaults to the first source's name with _tb, in the same language if
@@ -43,7 +52,7 @@ SIMDIR := $(BUILD)/sim
 WAVE   := $(SIMDIR)/$(TB_TOP).fst
 SURFER ?= surfer
 
-.PHONY: all bitstream flash bist fs firmware monitor sim simulate clean FORCE
+.PHONY: all bitstream flash bist jtag fs firmware monitor sim simulate clean FORCE
 # One at a time, even with -j: fs and firmware both upload over the same port.
 .NOTPARALLEL:
 all: bitstream
@@ -65,6 +74,10 @@ flash: fs firmware
 bist:
 	$(MAKE) flash SRC=fpga/examples/bist/bist.v
 	@echo "BIST running on board: LED solid ON = PASS, fast blink = FAIL."
+
+jtag:
+	$(MAKE) flash SRC=fpga/examples/jtag/jtag.v FW_SRC=fpga/examples/jtag/mcu
+	@echo "JTAG adapter ready (XVC over USB serial): see fpga/examples/jtag/mcu/main.cpp"
 
 # the bitstream into the board's file system, then the firmware that loads it
 fs: $(SPI)
