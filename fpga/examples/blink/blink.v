@@ -1,10 +1,11 @@
-// Blink: the Shrike Lite's LED toggles once a second, from the 50 MHz on-chip
-// oscillator.
+// Toggles the LED once a second, using the 50 MHz on-chip oscillator
 //
-// clk_en drives the oscillator's enable (pad 0 25): held at 1, or the
-// oscillator does not run. An output pad's own enable needs no port: the
-// flow holds it.
-module blink (
+// clk_en enables the oscillator, so it is held at 1.
+// The LED toggles every TICKS + 1 cycles. The testbench (blink_tb.v) sets TICKS to 9,
+// so the simulation doesn't need 50 million cycles.
+module blink #(
+    parameter integer TICKS = 50_000_000
+) (
     input  wire clk,
     output wire led,
     output wire clk_en
@@ -16,7 +17,7 @@ module blink (
 
     always @(posedge clk) begin
         counter <= counter + 32'd1;
-        if (counter == 32'd50_000_000) begin
+        if (counter == TICKS) begin
             led_status <= ~led_status;
             counter    <= 32'd0;
         end

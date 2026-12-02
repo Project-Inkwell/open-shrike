@@ -1,7 +1,7 @@
-// Self-contained hardware BIST for the Vicharak Shrike Lite (SLG47910).
-// No logic analyzer or jumper wires needed — runs automatically after load:
-//   - LED solid ON  : all self-tests passed
-//   - LED fast blink: one or more self-tests failed
+// Built-in-self-test (BIST) for the SLG47910
+
+//   - LED solid ON: all tests passed
+//   - LED blinking: one or more tests failed
 //
 // Tests:
 //   1. SLG_PLL (50 MHz locked W1 clock) & negedge clock domain (CLK_9_INV + IS_WCLK_INVERTED RAM)
@@ -26,7 +26,8 @@ module bist (
 );
     assign clk_en = 1'b1;
 
-    // ---- 1. SLG_PLL (50 MHz * 40 / (2 * 5 * 4) = 50 MHz on W1) ----
+    // PLL configuration.
+    // 50 MHz * 40 / (2 * 5 * 4) = 50 MHz
     wire clk, pll_lock;
     SLG_PLL #(
         .FBDIV(40),
@@ -61,7 +62,7 @@ module bist (
     reg [10:0] st = 11'd0;
     wire       seq_done = (st[10:8] == 3'd6);
 
-    // ---- 1b. Negedge clock domain (CLK_9_INV) phase check ----
+    // Negedge clock domain (CLK_9_INV) phase check
     reg p_tog = 1'b0;
     reg n_cap = 1'b0;
     reg f_clk_phase = 1'b0;
@@ -76,7 +77,7 @@ module bist (
         n_cap <= p_tog;
     end
 
-    // ---- 2. BRAM (512x8) ----
+    // BRAM (512x8)
     reg [7:0] bram [0:511];
     reg [7:0] b_q = 8'd0;
     reg [8:0] b_addr_d = 9'd0;
@@ -96,7 +97,7 @@ module bist (
         end
     end
 
-    // ---- 3. Distributed LUTRAM primitives (incl. RAM32M & negedge RAM) + 4. Inferred 64x4 LUTRAM ----
+    // Distributed LUTRAM primitives (incl. RAM32M & negedge RAM) + 4. Inferred 64x4 LUTRAM
     localparam [31:0]  INIT32  = 32'hA5C3_691E;
     localparam [63:0]  INIT64  = 64'hCAFE_BABE_1234_5678;
     localparam [127:0] INIT128 = 128'hDEADBEEF_01234567_89ABCDEF_F0E1D2C3;
@@ -166,6 +167,7 @@ module bist (
         .WCLK(clk), .WE(r_we && !r_idx[6] && !r_idx[5])
     );
 
+    // Mapping a 64 x 4 bit Verilog array to LUT RAM
     reg [3:0] dmem [0:63];
     integer i;
     initial for (i = 0; i < 64; i = i + 1) dmem[i] = i[3:0] ^ 4'hA;
@@ -174,7 +176,7 @@ module bist (
             dmem[r_idx[5:0]] <= r_idx[3:0] ^ 4'h5;
     wire [3:0] dmem_q = dmem[r_dp[5:0]];
 
-    // ---- 5. Shift-register LUTs (SRL16E + SRLC32E) ----
+    // Shift-register LUTs (SRL16E + SRLC32E)
     localparam [15:0] SRL16_INIT = 16'hA53C;
     localparam [31:0] SRL32_INIT = 32'hD693_A53C;
     localparam [31:0] SRL_PAT    = 32'hCAFE_1234;
@@ -200,7 +202,7 @@ module bist (
     reg f_clk_ram  = 1'b0;
     wire f_clk     = f_clk_phase | f_clk_ram;
 
-    // ---- 7. Carry chain + MUXF7/MUXF8 ----
+    // Carry chain + MUXF7/MUXF8
     wire [3:0] m_in = {r_idx[5], ~r_idx[4], r_idx[3], r_idx[2]};
     wire m7a, m7b, m8;
     MUXF7 u_m7a (.I0(m_in[0]), .I1(m_in[1]), .S(r_idx[0]), .O(m7a));
@@ -251,7 +253,7 @@ module bist (
         end
     end
 
-    // ---- 6. Row-0 inout & electrical config + input IOB FF ----
+    // Row-0 inout & electrical config + input IOB FF
     // ~1.3 ms per phase at 50 MHz using t[15:0] tick so internal 1x pull-up settles cleanly.
     reg [1:0] io_ph = 2'd0;
     wire      io_done = (io_ph == 2'd3);
@@ -274,7 +276,7 @@ module bist (
         end
     end
 
-    // ---- Status & LED (output IOB FF on GPIO16) ----
+    // Status & LED (output IOB FF on GPIO16)
     wire done     = pll_ready & seq_done & io_done;
     wire any_fail = f_bram | f_ram_prim | f_ram_inf | f_srl | f_clk | f_io | f_logic;
     wire all_pass = done & ~any_fail;

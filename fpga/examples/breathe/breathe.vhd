@@ -1,9 +1,8 @@
--- Breathe: the Shrike Lite's LED fades in and out, about once in 1.3 s.
--- The VHDL version of breathe.v; both use breathe.pcf.
+-- Fades the LED in and out, about once every 1.3 seconds
+-- VHDL version of breathe.v, both use breathe.pcf
 --
--- An 8-bit PWM at 195 kHz sets the LED's brightness, and a slower count
--- sweeps that brightness up and down. clk_en holds the on-chip oscillator on
--- (see blink.vhd).
+-- An 8-bit PWM at 195 kHz sets the LED's brightness, and a slower counter sweeps
+-- the brightness up and down. clk_en enables the on-chip oscillator, so it is held at 1.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -31,7 +30,7 @@ begin
         end if;
     end process;
 
-    -- Up for one half of the sweep, down for the other.
+    -- Brightness goes up for the first half of the sweep, down for the second
     level <= not t(24 downto 17) when t(25) = '1' else t(24 downto 17);
 
     led <= '1' when pwm < level else '0';

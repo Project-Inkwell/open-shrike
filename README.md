@@ -33,27 +33,30 @@ The repository has one directory for each chip on the board:
   a small loader for the bitstream (`fpga.begin()`, then `fpga.load("/bitstream_spi.bin")`).
 
 Write your design into `fpga/` (`fpga/my.v` or `fpga/my.vhd`, with a module/entity `my`, and
-`fpga/my.pcf`, a copy of `fpga/blink.pcf` to start from). Then:
+`fpga/my.pcf`, a copy of `fpga/examples/blink/blink.pcf` to start from). Then:
 
     make flash SRC=fpga/my.v                    # or SRC=fpga/my.vhd
+
+`fpga/reference.pcf` lists everything a pin file can set (pins, pull-up resistors, drive
+strength, the PLL, clocks and more), ready to copy into yours.
 
 `TOP` (the top module or entity) and `PINS` (the pin file) default to the source's
 name, `my` and `fpga/my.pcf`; set them when yours are named differently, e.g.
 `make flash SRC="fpga/a.vhd fpga/b.v" TOP=b PINS=fpga/board.pcf`.
 
-`fpga/` has two designs you can start from, each in Verilog and in VHDL:
-`blink` (`blink.v`, `blink.vhd`) toggles the LED, and `breathe` (`breathe.v`,
-`breathe.vhd`) fades the LED from bright to dim repeatedly at a couple KHz.
+`fpga/examples/` has two designs you can start from, each in Verilog and in VHDL, in a
+folder of its own: `blink` (`blink.v`, `blink.vhd`) toggles the LED, and `breathe`
+(`breathe.v`, `breathe.vhd`) fades the LED from bright to dim repeatedly at a couple KHz.
 Both versions of an example share its pin file, so to start in VHDL:
 
-    make flash SRC=fpga/blink.vhd
+    make flash SRC=fpga/examples/blink/blink.vhd
 
 VHDL goes through GHDL (VHDL-2008 by default), which lowercases names: name your ports
 in lowercase, as the examples and their pin files do (a port `LED` would reach the pin
 file as `led`).
-There is also a self-contained hardware BIST (`make bist`) that exercises `SLG_PLL`,
-`negedge` clocks (`CLK_9_INV`), BRAM, distributed LUTRAM (including `RAM32M`),
-shift-register LUTs (`SRL16E`/`SRLC32E`), row-0 `inout`/electrical config,
+There is also a self-contained hardware BIST (`make bist`, in `fpga/examples/bist/`) that
+exercises `SLG_PLL`, `negedge` clocks (`CLK_9_INV`), BRAM, distributed LUTRAM (including
+`RAM32M`), shift-register LUTs (`SRL16E`/`SRLC32E`), row-0 `inout`/electrical config,
 dedicated IOB flip-flops, carry chains, and MUXF7/8 with no extra equipment
 (leave GPIO0, GPIO1, and GPIO3 unconnected; LED solid ON = pass, fast blink = fail).
 

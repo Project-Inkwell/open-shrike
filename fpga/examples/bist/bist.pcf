@@ -1,3 +1,4 @@
+# Enable the on-chip oscillator
 set_io clk_en OSC_CTRL_EN
 
 # Leave GPIO0, GPIO1, and GPIO3 unconnected while running BIST
