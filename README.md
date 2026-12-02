@@ -27,21 +27,23 @@ set up, which may take a few minutes.
 
 The repository has one directory for each chip on the board:
 
-- `fpga/`: the logic, in Verilog, and a pin file (PCF) saying which pin each port is on
+- `fpga/`: the logic, in Verilog, SystemVerilog, or VHDL (or mixed), and a pin file (PCF) saying which pin each port is on
 - `mcu/` holds the (C/CPP) code/firmware that will run on the RP2040 micro controller.
   This firmware also programs your FPGA during startup, with `mcu/lib/ShrikeFPGA`,
   a small loader for the bitstream (`fpga.begin()`, then `fpga.load("/bitstream_spi.bin")`).
 
-Write your design into `fpga/` (`fpga/my.v`, with a module `my`, and
+Write your design into `fpga/` (`fpga/my.v` or `fpga/my.vhd`, with a module/entity `my`, and
 `fpga/my.pcf`, a copy of `fpga/blink.pcf` to start from). Then:
 
     make flash SRC=fpga/my.v TOP=my PINS=fpga/my.pcf
 
 `fpga/` has two designs you can start from: `blink` toggles the LED,
 and `breathe` fades the LED from bright to dim repeatedly at a couple KHz.
-There is also a self-contained hardware BIST (`make bist`) that exercises BRAM,
-distributed LUTRAM, row-0 `inout`/electrical config, carry chains, and MUXF7/8
-with no extra equipment (LED solid ON = pass, fast blink = fail).
+There is also a self-contained hardware BIST (`make bist`) that exercises `SLG_PLL`,
+`negedge` clocks (`CLK_9_INV`), BRAM, distributed LUTRAM (including `RAM32M`),
+shift-register LUTs (`SRL16E`/`SRLC32E`), row-0 `inout`/electrical config,
+dedicated IOB flip-flops, carry chains, and MUXF7/8 with no extra equipment
+(leave GPIO0, GPIO1, and GPIO3 unconnected; LED solid ON = pass, fast blink = fail).
 
 ## How compilation for the FPGA works.
 
