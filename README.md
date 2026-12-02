@@ -35,10 +35,22 @@ The repository has one directory for each chip on the board:
 Write your design into `fpga/` (`fpga/my.v` or `fpga/my.vhd`, with a module/entity `my`, and
 `fpga/my.pcf`, a copy of `fpga/blink.pcf` to start from). Then:
 
-    make flash SRC=fpga/my.v TOP=my PINS=fpga/my.pcf
+    make flash SRC=fpga/my.v                    # or SRC=fpga/my.vhd
 
-`fpga/` has two designs you can start from: `blink` toggles the LED,
-and `breathe` fades the LED from bright to dim repeatedly at a couple KHz.
+`TOP` (the top module or entity) and `PINS` (the pin file) default to the source's
+name, `my` and `fpga/my.pcf`; set them when yours are named differently, e.g.
+`make flash SRC="fpga/a.vhd fpga/b.v" TOP=b PINS=fpga/board.pcf`.
+
+`fpga/` has two designs you can start from, each in Verilog and in VHDL:
+`blink` (`blink.v`, `blink.vhd`) toggles the LED, and `breathe` (`breathe.v`,
+`breathe.vhd`) fades the LED from bright to dim repeatedly at a couple KHz.
+Both versions of an example share its pin file, so to start in VHDL:
+
+    make flash SRC=fpga/blink.vhd
+
+VHDL goes through GHDL (VHDL-2008 by default), which lowercases names: name your ports
+in lowercase, as the examples and their pin files do (a port `LED` would reach the pin
+file as `led`).
 There is also a self-contained hardware BIST (`make bist`) that exercises `SLG_PLL`,
 `negedge` clocks (`CLK_9_INV`), BRAM, distributed LUTRAM (including `RAM32M`),
 shift-register LUTs (`SRL16E`/`SRLC32E`), row-0 `inout`/electrical config,
@@ -47,7 +59,7 @@ dedicated IOB flip-flops, carry chains, and MUXF7/8 with no extra equipment
 
 ## How compilation for the FPGA works.
 
-`make` turns your Verilog into a bitstream with
+`make` turns your Verilog or VHDL into a bitstream with
 [forgefpga-flow](https://github.com/Project-Inkwell/forgefpga-flow), and puts
 it and a small firmware on the Shrike's RP2040. The RP2040 loads the bitstream
 into the FPGA whenever it starts.

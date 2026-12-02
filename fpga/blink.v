@@ -6,7 +6,7 @@
 // flow holds it.
 module blink (
     input  wire clk,
-    output wire LED,
+    output wire led,
     output wire clk_en
 );
     reg [31:0] counter = 32'd0;
@@ -22,5 +22,5 @@ module blink (
         end
     end
 
-    assign LED = led_status;
+    assign led = led_status;
 endmodule

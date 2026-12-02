@@ -5,7 +5,7 @@
 // (see blink.v).
 module breathe (
     input  wire clk,
-    output wire LED,
+    output wire led,
     output wire clk_en
 );
     reg [25:0] t = 26'd0;
@@ -21,5 +21,5 @@ module breathe (
     // Up for one half of the sweep, down for the other.
     wire [7:0] level = t[25] ? ~t[24:17] : t[24:17];
 
-    assign LED = pwm < level;
+    assign led = pwm < level;
 endmodule
