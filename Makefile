@@ -3,57 +3,44 @@
 #   make                build the bitstream (build/<TOP>/bitstream_spi.bin)
 #   make flash          ... and put it and the firmware on the board
 #   make monitor        watch the board's serial output
-#   make sim            simulate the design's testbench, fpga/<name>_tb.v (or .vhd), and open the
-#                       waveform in Surfer; make simulate only simulates
-#   make clean          remove what the builds made
+#   make simulate       run a testbench (fpga/<name>_tb.v or *.vhd)
+#   make view           open the latest simulation's waveform in Surfer (does not simulate)
+#   make clean          clear build directory
 #
-# Your own design:  make flash SRC=fpga/my.v      (or fpga/my.vhd: VHDL, through GHDL)
-#                   TOP (module/entity) and PINS default to my and fpga/my.pcf; set them
-#                   if yours differ: make flash SRC="fpga/a.vhd fpga/b.v" TOP=b PINS=fpga/b.pcf
-# The examples:     fpga/examples/<name>/: blink and breathe, each as .v and .vhd, bist, and
-#                   jtag (with its own firmware: make jtag)
-#                   make flash SRC=fpga/examples/breathe/breathe.vhd
-# Other firmware:   FW_SRC=<folder> builds the firmware from that folder instead of mcu/src
-# Timing:           the build prints each clock's Fmax at the worst case and typical corners.
-#                   SPEED=typical places and routes for the typical corner (default: worst)
-# The bitstream comes from forgefpga-flow (the submodule): Yosys, nextpnr and
-# the SLG47910's bitstream tools, in a container it builds the first time.
+
 SRC   ?= fpga/examples/blink/blink.v
 # The top module or entity, and the pin file, default to the first source's name.
 TOP   ?= $(basename $(notdir $(firstword $(SRC))))
 PINS  ?= $(basename $(firstword $(SRC))).pcf
 BUILD ?= build/$(TOP)
 
-# The container engine: podman or docker, whichever is installed (podman if both).
-# ENGINE=docker or ENGINE=podman picks one; ENGINE=native runs on the host's tools instead
-# (forgefpga-flow's install-native.sh builds them).
-export ENGINE
-# The corner to place and route for: worst (default) or typical.
-export SPEED
 
+export ENGINE   # ENGINE=docker, ENGINE=podman, ENGINE=native
+export SPEED	# SPEED=worst, SPEED=typical
+
+
+# Source files
 FW    := mcu
-# The firmware's source folder; mcu/lib (ShrikeFPGA) is there for any of them.
 FW_SRC ?= $(FW)/src
-export PLATFORMIO_SRC_DIR := $(abspath $(FW_SRC))
 SPI   := $(BUILD)/bitstream_spi.bin
-# What the bitstream was built from. It changes when SRC, TOP, PINS or SPEED do (blink.v and
-# blink.vhd share build/blink), so switching between them rebuilds.
 STAMP := $(BUILD)/inputs
 INPUTS = $(TOP) $(PINS) $(SRC) $(SPEED)
 FWBIN := $(FW)/data/bitstream_spi.bin
 
-# Simulation. The testbench defaults to the first source's name with _tb, in the same language if
-# there is one (blink.v: blink_tb.v, in the same folder); TB=... names another, and TB_TOP its top module or
-# entity when that is not the file's name. The waveform is build/<TOP>/sim/<TB_TOP>.fst.
+export PLATFORMIO_SRC_DIR := $(abspath $(FW_SRC))
+
+
+# Simulation
 SRC1   := $(firstword $(SRC))
 TB     ?= $(firstword $(wildcard $(basename $(SRC1))_tb$(suffix $(SRC1))) $(wildcard $(basename $(SRC1))_tb.*))
 TB_TOP ?= $(basename $(notdir $(TB)))
 SIMDIR := $(BUILD)/sim
 WAVE   := $(SIMDIR)/$(TB_TOP).fst
 SURFER ?= surfer
+# The waveform make view opens: the newest one any make simulate wrote.
+LATEST_WAVE ?= $(firstword $(shell ls -t build/*/sim/*.fst 2>/dev/null))
 
-.PHONY: all bitstream flash bist jtag fs firmware monitor sim simulate clean FORCE
-# One at a time, even with -j: fs and firmware both upload over the same port.
+.PHONY: all bitstream flash bist jtag fs firmware monitor view simulate clean FORCE
 .NOTPARALLEL:
 all: bitstream
 
@@ -79,7 +66,7 @@ jtag:
 	$(MAKE) flash SRC=fpga/examples/jtag/jtag.v FW_SRC=fpga/examples/jtag/mcu
 	@echo "JTAG adapter ready (XVC over USB serial): see fpga/examples/jtag/mcu/main.cpp"
 
-# the bitstream into the board's file system, then the firmware that loads it
+# Load the FPGA bitstream into the MCU file system
 fs: $(SPI)
 	mkdir -p $(FW)/data && cp $(SPI) $(FWBIN)
 	pio run -d $(FW) -t uploadfs
@@ -90,16 +77,16 @@ firmware:
 monitor:
 	pio device monitor -b 115200
 
-# Simulate, then open the waveform in Surfer with the testbench's signals shown.
-sim: simulate
-	@echo 'scope_add $(TB_TOP)' > $(SIMDIR)/$(TB_TOP).sucl
+view:
+	@test -n "$(LATEST_WAVE)" || { echo "no simulation result in build/*/sim: run make simulate first" >&2; exit 1; }
+	@echo 'scope_add $(basename $(notdir $(LATEST_WAVE)))' > $(basename $(LATEST_WAVE)).sucl
 	@if command -v $(SURFER) >/dev/null 2>&1; then \
-		echo "Opening $(WAVE) in Surfer"; \
-		$(SURFER) --command-file $(SIMDIR)/$(TB_TOP).sucl $(WAVE) >/dev/null 2>&1 & \
+		echo "Opening $(LATEST_WAVE) in Surfer"; \
+		$(SURFER) --command-file $(basename $(LATEST_WAVE)).sucl $(LATEST_WAVE) >/dev/null 2>&1 & \
 	else \
-		echo "The waveform is $(WAVE). To view it, install Surfer (https://surfer-project.org):" >&2; \
+		echo "The waveform is $(LATEST_WAVE). To view it, install Surfer (https://surfer-project.org):" >&2; \
 		echo "  cargo install --git https://gitlab.com/surfer-project/surfer.git surfer --locked" >&2; \
-		echo "or a package for your system; then run make sim again, or: surfer $(WAVE)" >&2; \
+		echo "or a package for your system; then run make view again, or: surfer $(LATEST_WAVE)" >&2; \
 	fi
 
 simulate:

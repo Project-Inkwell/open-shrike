@@ -132,18 +132,13 @@
 
 ##### The link to the RP2040 #####
 #
-# Six FPGA pins are wired to the RP2040 on the board, no wires needed. GPIO3 to GPIO6 load the
-# bitstream, as SPI; once it is loaded they are yours, for SPI (with the RP2040 as the controller,
-# as fpga/examples/jtag/ does), a UART or plain signals. GPIO17 and GPIO18 also go to the header
-# pins, through 0 ohm resistors: use them for the RP2040 or for the header, not both.
-#
-#   FPGA     RP2040   while loading           also on the RP2040
-#   GPIO3    GPIO2    SPI SCK, to the FPGA
-#   GPIO4    GPIO1    SPI CS, to the FPGA     UART0 RX
-#   GPIO5    GPIO3    SPI MOSI, to the FPGA
-#   GPIO6    GPIO0    SPI MISO, to the RP2040 UART0 TX
-#   GPIO17   GPIO15                           I2C1 SCL
-#   GPIO18   GPIO14                           I2C1 SDA
+#   FPGA     RP2040   while the FPGA loads      other RP2040 peripheral, after loading
+#   GPIO3    GPIO2    SPI SCK, RP2040 -> FPGA
+#   GPIO4    GPIO1    SPI CS, RP2040 -> FPGA    UART0 RX, FPGA -> RP2040
+#   GPIO5    GPIO3    SPI MOSI, RP2040 -> FPGA
+#   GPIO6    GPIO0    SPI MISO, FPGA -> RP2040  UART0 TX, RP2040 -> FPGA
+#   GPIO17   GPIO15   not used                  I2C1 SCL
+#   GPIO18   GPIO14   not used                  I2C1 SDA
 #
 # After loading, the RP2040 still drives its GPIO1 to GPIO3 (SPI CS, SCK, MOSI) unless your
 # firmware changes them: keep FPGA GPIO3 to GPIO5 inputs, or make those RP2040 pins inputs first.
