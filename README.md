@@ -6,13 +6,16 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
 
 ## Table of contents
 
-- [Running a blinky design on the FPGA](#running-a-blinky-design-on-the-fpga)
-- [Prerequisites](#prerequisites)
-- [Using open-shrike without a container](#using-open-shrike-without-a-container)
-- [How to build your own designs](#how-to-build-your-own-designs)
-- [How the micro controller and the FPGA are connected on this board](#how-the-micro-controller-and-the-fpga-are-connected-on-this-board)
-- [Simulate your design](#simulate-your-design)
-- [How compilation for the FPGA works](#how-compilation-for-the-fpga-works)
+- [open-shrike](#open-shrike)
+  - [Table of contents](#table-of-contents)
+  - [Running a blinky design on the FPGA](#running-a-blinky-design-on-the-fpga)
+  - [Prerequisites](#prerequisites)
+  - [Using open-shrike without a container](#using-open-shrike-without-a-container)
+  - [How to build your own designs](#how-to-build-your-own-designs)
+  - [Pinout](#pinout)
+  - [How the micro controller and the FPGA are connected on this board](#how-the-micro-controller-and-the-fpga-are-connected-on-this-board)
+  - [Simulate your design](#simulate-your-design)
+  - [How compilation for the FPGA works](#how-compilation-for-the-fpga-works)
 
 
 ## Running a blinky design on the FPGA
@@ -64,6 +67,13 @@ Put your design in `fpga/my.v` (or `.vhd`) with a top module `my`, copy
     make flash SRC=fpga/my.v
 
 
+## Pinout
+
+Reference pin mapping can be found in this file: [fpga/reference.pcf](fpga/reference.pcf)
+
+
+![Pinout](docs/pinout.svg)
+
 ## How the micro controller and the FPGA are connected on this board
 
 The MCU and FPGA are connected via six wires, that are used for configuring the FPGA,
@@ -78,8 +88,8 @@ but can also be used for exchanging data during execution.
 | GPIO17   | GPIO15     | not used                 | I2C1 SCL                                                |
 | GPIO18   | GPIO14     | not used                 | I2C1 SDA                                                |
 
-FPGA GPIO17 and GPIO18 are wired to pins on the board's header as well through 0 Ω
-resistors, so each of these wires connects the FPGA, the RP2040 and a header pin.
+FPGA GPIO17 and GPIO18 reach the RP2040 through 0 Ω resistors, and each of these two wires
+is on the header twice: as F17 and IO15, and as F18 and IO14 (see [Pinout](#pinout)).
 The pin-file lines for the link are in `fpga/reference.pcf`, under "The link to the RP2040".
 
 A design that needs its own firmware keeps it in a folder of its own, and `FW_SRC` builds that
