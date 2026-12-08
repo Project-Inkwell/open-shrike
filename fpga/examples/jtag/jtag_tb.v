@@ -1,8 +1,7 @@
 // Testbench for jtag.v: plays the RP2040 (an SPI master at 4 MHz) and a JTAG target with a
 // one-bit bypass register, so TDO is TDI delayed by one TCK cycle.
-// TCK_DIV is 2, so the shifts are quick to simulate.
 //
-// To run this: make sim SRC=fpga/examples/jtag/jtag.v
+// To run it: make simulate SRC=fpga/examples/jtag/jtag.v
 
 `timescale 1ns / 1ps
 

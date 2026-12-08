@@ -1,21 +1,18 @@
 # Pins for jtag.v (see fpga/reference.pcf for all options)
 
-# The 50 MHz on-chip oscillator, switched on
-set_io clk W0
+set_io clk    W0
 set_io clk_en OSC_CTRL_EN
 
-# The SPI link to the RP2040, wired on the board (the same pins load the bitstream)
-set_io spi_sck  GPIO3     # RP2040 GPIO2
-set_io spi_cs   GPIO4     # RP2040 GPIO1
-set_io spi_mosi GPIO5     # RP2040 GPIO3
-set_io spi_miso GPIO6     # RP2040 GPIO0
+# SPI to the RP2040, wired on the board
+set_io spi_sck  GPIO3
+set_io spi_cs   GPIO4
+set_io spi_mosi GPIO5
+set_io spi_miso GPIO6
 
-# JTAG: connect these to the target, and its GND to the Shrike's GND.
-# Both boards must use the same I/O voltage (3.3 V).
-set_io tck GPIO7
+# JTAG on the 2x6 header, F8 to F11. Connect GND too; the target's I/O must be 3.3 V.
+set_io tck GPIO11
 set_io tms GPIO8
 set_io tdi GPIO9
 set_io tdo GPIO10 -pullup 1x
 
-# On-board FPGA LED: on while JTAG is in use
 set_io led GPIO16
