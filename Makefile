@@ -1,27 +1,35 @@
 # open-shrike: your Verilog or VHDL on the Vicharak Shrike's FPGA.
 #
-#   make                build the bitstream (build/<TOP>/bitstream_spi.bin)
-#   make flash          ... and put it and the firmware on the board
-#   make monitor        watch the board's serial output
-#   make simulate       run a testbench (fpga/<name>_tb.v or *.vhd)
-#   make view           open the latest simulation's waveform in Surfer (does not simulate)
-#   make clean          clear build directory
+#   make flash EXAMPLE=blink     build examples/blink and put it on the board
+#   make EXAMPLE=blink           only build its bitstream (build/blink/bitstream_spi.bin)
+#   make simulate EXAMPLE=blink  run its testbench (examples/blink/fpga/blink_tb.v)
+#   make view                    open the latest simulation's waveform in Surfer (does not simulate)
+#   make monitor                 watch the board's serial output
+#   make clean                   clear the build directory
 #
+# An example is a folder in examples/: fpga/ holds the design (<name>.v or .vhd, and <name>.pcf),
+# mcu/ the RP2040 firmware. An example without fpga/ is firmware only. SRC, PINS and FW_SRC
+# choose other files.
 
-SRC   ?= fpga/examples/blink/blink.v
+EXAMPLES     := $(sort $(notdir $(wildcard examples/*)))
+EXAMPLE_DIR  := $(if $(EXAMPLE),$(wildcard examples/$(EXAMPLE)))
+EXAMPLE_FPGA := $(EXAMPLE_DIR)/fpga/$(EXAMPLE)
+
+SRC    ?= $(if $(EXAMPLE_DIR),$(firstword $(wildcard $(EXAMPLE_FPGA).v $(EXAMPLE_FPGA).sv $(EXAMPLE_FPGA).vhd)))
 # The top module or entity, and the pin file, default to the first source's name.
-TOP   ?= $(basename $(notdir $(firstword $(SRC))))
-PINS  ?= $(basename $(firstword $(SRC))).pcf
-BUILD ?= build/$(TOP)
+TOP    ?= $(basename $(notdir $(firstword $(SRC))))
+PINS   ?= $(basename $(firstword $(SRC))).pcf
+# The firmware is in the mcu/ folder next to the design's fpga/ folder.
+FW_SRC ?= $(if $(EXAMPLE_DIR),$(EXAMPLE_DIR)/mcu,$(dir $(firstword $(SRC)))../mcu)
+BUILD  ?= build/$(TOP)
 
 
 export ENGINE   # ENGINE=docker, ENGINE=podman, ENGINE=native
 export SPEED	# SPEED=worst, SPEED=typical
 
 
-# Source files
+# The PlatformIO project every example's firmware is built in, with the ShrikeFPGA library
 FW    := mcu
-FW_SRC ?= $(FW)/src
 SPI   := $(BUILD)/bitstream_spi.bin
 STAMP := $(BUILD)/inputs
 INPUTS = $(TOP) $(PINS) $(SRC) $(SPEED)
@@ -40,11 +48,25 @@ SURFER ?= surfer
 # The waveform make view opens: the newest one any make simulate wrote.
 LATEST_WAVE ?= $(firstword $(shell ls -t build/*/sim/*.fst 2>/dev/null))
 
-.PHONY: all bitstream flash bist jtag fs firmware monitor view simulate clean FORCE
+.PHONY: all bitstream flash fs firmware monitor view simulate clean example design FORCE
 .NOTPARALLEL:
 all: bitstream
 
-bitstream: $(SPI)
+example:
+ifeq ($(EXAMPLE_DIR)$(SRC),)
+	@echo "$(if $(EXAMPLE),There is no example \"$(EXAMPLE)\".,Choose an example with EXAMPLE=<name>.)" >&2
+	@echo "For example: make flash EXAMPLE=blink" >&2
+	@echo "The examples: $(EXAMPLES)" >&2
+	@exit 1
+endif
+
+design: example
+ifeq ($(SRC),)
+	@echo "examples/$(EXAMPLE) has no FPGA design, only firmware: make flash EXAMPLE=$(EXAMPLE) puts it on the board" >&2
+	@exit 1
+endif
+
+bitstream: design $(SPI)
 	@echo "Bitstream ready: $(SPI)"
 
 $(STAMP): FORCE
@@ -55,23 +77,16 @@ $(SPI): $(SRC) $(PINS) $(STAMP)
 	@test -f forgefpga-flow/flow.sh || { echo "forgefpga-flow is missing: git submodule update --init --recursive" >&2; exit 1; }
 	./forgefpga-flow/flow.sh $(TOP) $(PINS) $(BUILD) $(SRC)
 
-flash: fs firmware
+flash: example $(if $(SRC),fs) firmware
 	@echo "Done. Run 'make monitor' to watch the serial output."
 
-bist:
-	$(MAKE) flash SRC=fpga/examples/bist/bist.v
-	@echo "BIST running on board: LED solid ON = PASS, fast blink = FAIL."
-
-jtag:
-	$(MAKE) flash SRC=fpga/examples/jtag/jtag.v FW_SRC=fpga/examples/jtag/mcu
-	@echo "JTAG adapter ready (XVC over USB serial): see fpga/examples/jtag/mcu/main.cpp"
-
 # Load the FPGA bitstream into the MCU file system
-fs: $(SPI)
+fs: design $(SPI)
 	mkdir -p $(FW)/data && cp $(SPI) $(FWBIN)
 	pio run -d $(FW) -t uploadfs
 
-firmware:
+firmware: example
+	@test -d $(FW_SRC) || { echo "no firmware in $(FW_SRC): set FW_SRC" >&2; exit 1; }
 	pio run -d $(FW) -t upload
 
 monitor:
@@ -89,8 +104,8 @@ view:
 		echo "or a package for your system; then run make view again, or: surfer $(LATEST_WAVE)" >&2; \
 	fi
 
-simulate:
-	@test -n "$(TB)" || { echo "no testbench for $(SRC1): write $(basename $(SRC1))_tb$(suffix $(SRC1)) (fpga/examples/blink/blink_tb.v shows how), or set TB=..." >&2; exit 1; }
+simulate: design
+	@test -n "$(TB)" || { echo "no testbench for $(SRC1): write $(basename $(SRC1))_tb$(suffix $(SRC1)) (examples/blink/fpga/blink_tb.v shows how), or set TB=..." >&2; exit 1; }
 	@test -f forgefpga-flow/sim.sh || { echo "forgefpga-flow is missing: git submodule update --init --recursive" >&2; exit 1; }
 	./forgefpga-flow/sim.sh $(TB_TOP) $(SIMDIR) $(SRC) $(TB)
 

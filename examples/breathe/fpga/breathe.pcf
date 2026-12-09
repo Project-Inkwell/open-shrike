@@ -1,0 +1,11 @@
+# Pins for breathe.v and breathe.vhd (see docs/reference.pcf for all options)
+# Port names are lowercase, since GHDL lowercases VHDL names.
+
+# The 50 MHz on-chip oscillator
+set_io clk W0
+
+# Enable the on-chip oscillator
+set_io clk_en OSC_CTRL_EN
+
+# On-board FPGA LED
+set_io led GPIO16

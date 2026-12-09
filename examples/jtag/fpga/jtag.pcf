@@ -1,0 +1,18 @@
+# Pins for jtag.v (see docs/reference.pcf for all options)
+
+set_io clk    W0
+set_io clk_en OSC_CTRL_EN
+
+# SPI to the RP2040, wired on the board
+set_io spi_sck  GPIO3
+set_io spi_cs   GPIO4
+set_io spi_mosi GPIO5
+set_io spi_miso GPIO6
+
+# JTAG on the 2x6 header, F8 to F11. Connect GND too; the target's I/O must be 3.3 V.
+set_io tck GPIO11
+set_io tms GPIO8
+set_io tdi GPIO9
+set_io tdo GPIO10 -pullup 1x
+
+set_io led GPIO16

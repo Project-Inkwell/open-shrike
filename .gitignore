@@ -7,5 +7,8 @@ mcu/data/bitstream_spi.bin
 # PlatformIO
 mcu/.pio/
 
+# Generated from .pio files by the firmware build
+*.pio.h
+
 # Editor settings
 .vscode/

@@ -11,6 +11,7 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
   - [Running a blinky design on the FPGA](#running-a-blinky-design-on-the-fpga)
   - [Prerequisites](#prerequisites)
   - [Using open-shrike without a container](#using-open-shrike-without-a-container)
+  - [Examples](#examples)
   - [How to build your own designs](#how-to-build-your-own-designs)
   - [Pinout](#pinout)
   - [How the micro controller and the FPGA are connected on this board](#how-the-micro-controller-and-the-fpga-are-connected-on-this-board)
@@ -22,7 +23,7 @@ An easy way to fully use the FPGA and MCU of the Vicharak Shrike dev board,
 
     git clone --recurse-submodules https://github.com/Project-Inkwell/open-shrike
     cd open-shrike
-    make flash
+    make flash EXAMPLE=blink
 
 > Note: `--recurse-submodules` is needed. If you cloned without it, run
 > `git submodule update --init --recursive` in `open-shrike`.
@@ -48,28 +49,33 @@ set up, which may take a few minutes.
 that forgefpga-flow builds once:
 
     ./forgefpga-flow/install-native.sh
-    make flash ENGINE=native
+    make flash EXAMPLE=blink ENGINE=native
 
-`make simulate ENGINE=native` also needs Icarus Verilog (`iverilog`) and GHDL on the host.
+`make simulate EXAMPLE=blink ENGINE=native` also needs Icarus Verilog (`iverilog`) and GHDL on the host.
 
 This also works on Windows, in an MSYS2 UCRT64 shell; see
 [forgefpga-flow](https://github.com/Project-Inkwell/forgefpga-flow) for what to install.
 
 
+## Examples
+
+The `examples/` directory provides some example designs.
+You can build and flash an example using `EXAMPLE=`:
+
+    make flash EXAMPLE=breathe
+
+
 ## How to build your own designs
 
-- `fpga/` contains your FPGA logic (Verilog, SystemVerilog, VHDL, or mixed) and a .pcf pin file for configuring mapping from signals to pins
-- `mcu/`: the RP2040 firmware (C/C++), which also loads the bitstream into the FPGA at startup
+Copy an example, such as `examples/blink`, to `examples/my`, rename its files in `fpga/` to
+`my.v` (or `.vhd`) and `my.pcf`, and its top module to `my`. Then:
 
-Put your design in `fpga/my.v` (or `.vhd`) with a top module `my`, copy
-`fpga/examples/blink/blink.pcf` to `fpga/my.pcf`, then:
-
-    make flash SRC=fpga/my.v
+    make flash EXAMPLE=my
 
 
 ## Pinout
 
-Reference pin mapping can be found in this file: [fpga/reference.pcf](fpga/reference.pcf)
+Reference pin mapping can be found in this file: [docs/reference.pcf](docs/reference.pcf)
 
 
 ![Pinout](docs/pinout.svg)
@@ -90,12 +96,7 @@ but can also be used for exchanging data during execution.
 
 FPGA GPIO17 and GPIO18 reach the RP2040 through 0 Ω resistors, and each of these two wires
 is on the header twice: as F17 and IO15, and as F18 and IO14 (see [Pinout](#pinout)).
-The pin-file lines for the link are in `fpga/reference.pcf`, under "The link to the RP2040".
-
-A design that needs its own firmware keeps it in a folder of its own, and `FW_SRC` builds that
-instead of `mcu/src` (`mcu/lib`, with `ShrikeFPGA`, is there for both):
-
-    make flash SRC=fpga/my.v FW_SRC=fpga/my_firmware
+The pin-file lines for the link are in `docs/reference.pcf`, under "The link to the RP2040".
 
 
 ## Simulate your design
@@ -103,11 +104,14 @@ instead of `mcu/src` (`mcu/lib`, with `ShrikeFPGA`, is there for both):
 Before putting a design on the board, you can run it in a simulator and look at its signals
 over time in the [Surfer](https://surfer-project.org) waveform viewer:
 
-    # simulate a design with the testbench of the same name (blink_tb.v)
-    make simulate SRC=fpga/examples/blink/blink.vhd
+    # simulate an example with the testbench of the same name (blink_tb.v)
+    make simulate EXAMPLE=blink
+
+    # simulate the VHDL version, with blink_tb.vhd
+    make simulate SRC=examples/blink/fpga/blink.vhd
 
     # simulate a design with a specific testbench
-    make simulate SRC=fpga/examples/blink/blink.v TB=fpga/examples/blink/other_blink_tb.v
+    make simulate EXAMPLE=blink TB=examples/blink/fpga/other_blink_tb.v
     
     # open the latest waveform in Surfer
     make view
@@ -138,4 +142,4 @@ If you know that your chip will be in non-mission-critical applications, and wil
 sit around room temperature, you can use this command, to get a little more speed
 out of it:
 
-`make SPEED=typical` 
+`make EXAMPLE=blink SPEED=typical`
