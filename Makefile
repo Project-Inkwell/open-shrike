@@ -69,12 +69,19 @@ endif
 bitstream: design $(SPI)
 	@echo "Bitstream ready: $(SPI)"
 
+# Check the actual checkouts, including changes to either nested submodule.
 $(STAMP): FORCE
+	@test -f forgefpga-flow/flow.sh || { echo "forgefpga-flow is missing: git submodule update --init --recursive" >&2; exit 1; }
 	@mkdir -p $(BUILD)
-	@echo '$(INPUTS)' | cmp -s - $@ || echo '$(INPUTS)' > $@
+	@set -e; { \
+		echo '$(INPUTS)'; \
+		for repo in forgefpga-flow forgefpga-flow/nextpnr forgefpga-flow/db; do \
+			git -C "$$repo" rev-parse --verify HEAD; \
+		done; \
+	} > "$@.tmp"; \
+	if cmp -s "$@.tmp" "$@"; then rm -f "$@.tmp"; else mv "$@.tmp" "$@"; fi
 
 $(SPI): $(SRC) $(PINS) $(STAMP)
-	@test -f forgefpga-flow/flow.sh || { echo "forgefpga-flow is missing: git submodule update --init --recursive" >&2; exit 1; }
 	./forgefpga-flow/flow.sh $(TOP) $(PINS) $(BUILD) $(SRC)
 
 flash: example $(if $(SRC),fs) firmware
